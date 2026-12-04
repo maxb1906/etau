@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/maxb1906/etau/internal/sys"
@@ -141,3 +142,25 @@ func TestPartialRollback(t *testing.T) {
 		t.Fatalf("échec Defender non signalé : %d", code)
 	}
 }
+
+func TestSiblingReport(t *testing.T) {
+	f := sys.NewFake()
+	system = func() sys.System { return f }
+	run := t.TempDir()
+	rep := report(t, winutil.Host().Name)
+	os.MkdirAll(filepath.Join(run, "aplomb"), 0o755)
+	b, _ := os.ReadFile(rep)
+	os.WriteFile(filepath.Join(run, "aplomb", "2026-12-04_0900.json"), b, 0o644)
+	code, msg := run2("plan", "--out", filepath.Join(run, "etau"))
+	if code == suite.ExitOK && !strings.Contains(msg, "2026-12-04_0900.json") {
+		t.Fatalf("rapport voisin non trouvé : %d %s", code, msg)
+	}
+	var res suite.Result
+	rb, _ := os.ReadFile(filepath.Join(run, "etau", "result.json"))
+	json.Unmarshal(rb, &res)
+	if len(res.Gaps) != 0 || res.Counts.Low < 2 {
+		t.Fatalf("%+v %+v", res.Gaps, res.Counts)
+	}
+}
+
+func run2(args ...string) (int, string) { return run(args...) }

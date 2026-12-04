@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/maxb1906/etau/internal/aplomb"
 	"github.com/maxb1906/etau/internal/fix"
@@ -125,7 +126,41 @@ func manualFindings(fixes []fix.Fix) []suite.Finding {
 	return out
 }
 
+// siblingReport cherche, dans les dossiers voisins de --out (étapes
+// précédentes d'un même poste dans la console), le rapport d'Aplomb le plus
+// récent.
+func siblingReport(c *cli.Context) string {
+	if c.Out == nil {
+		return ""
+	}
+	parent := filepath.Dir(c.Out.Root)
+	var best string
+	var bestTime time.Time
+	for _, pat := range []string{"*/*.json", "*/*/*.json"} {
+		m, _ := filepath.Glob(filepath.Join(parent, pat))
+		for _, f := range m {
+			if strings.HasPrefix(f, c.Out.Root+string(filepath.Separator)) || filepath.Base(f) == "result.json" {
+				continue
+			}
+			fi, err := os.Stat(f)
+			if err != nil || fi.Size() > 64<<20 {
+				continue
+			}
+			if _, err := aplomb.Load(f); err == nil && fi.ModTime().After(bestTime) {
+				best, bestTime = f, fi.ModTime()
+			}
+		}
+	}
+	return best
+}
+
 func runPlan(c *cli.Context) (*cli.Outcome, error) {
+	if len(c.Opts.Args) == 0 || c.Opts.Args[0] == "" {
+		if f := siblingReport(c); f != "" {
+			c.Logf("rapport d'Aplomb de l'étape précédente : %s", f)
+			c.Opts.Args = []string{f}
+		}
+	}
 	if len(c.Opts.Args) == 0 || c.Opts.Args[0] == "" {
 		return &cli.Outcome{Profile: "plan", Status: suite.StatusWarn,
 			Gaps:    []suite.Gap{{Reason: suite.GapSkipped, Impact: t3("Aucun rapport d'Aplomb fourni (paramètre « rapport ») : rien à planifier.", "Geen Aplomb-rapport opgegeven (parameter „rapport”): niets te plannen.", "No Aplomb report given (\"rapport\" parameter): nothing to plan.")}},
