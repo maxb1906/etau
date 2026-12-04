@@ -69,6 +69,9 @@ func TestApplyAndUndo(t *testing.T) {
 	if v, _ := f.Reg.Get(winutil.HKLM, wd, "UseLogonCredential"); v.Int != 0 {
 		t.Fatal("WDigest non corrigé")
 	}
+	if _, err := os.Stat(filepath.Join(out, "artefacts", "avant.reg")); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := f.Reg.Get(winutil.HKLM, `SOFTWARE\Policies\Microsoft\Windows\Installer`, "AlwaysInstallElevated"); err == nil {
 		t.Fatal("AlwaysInstallElevated non supprimé")
 	}

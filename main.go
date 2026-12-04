@@ -22,6 +22,7 @@ import (
 	"github.com/maxb1906/socle/v2/safety"
 	"github.com/maxb1906/socle/v2/safety/filet"
 	"github.com/maxb1906/socle/v2/suite"
+	"github.com/maxb1906/socle/v2/winutil"
 )
 
 var version = "dev"
@@ -127,7 +128,7 @@ func manualFindings(fixes []fix.Fix) []suite.Finding {
 func runPlan(c *cli.Context) (*cli.Outcome, error) {
 	if len(c.Opts.Args) == 0 || c.Opts.Args[0] == "" {
 		return &cli.Outcome{Profile: "plan", Status: suite.StatusWarn,
-			Gaps: []suite.Gap{{Reason: suite.GapSkipped, Impact: t3("Aucun rapport d'Aplomb fourni (paramètre « rapport ») : rien à planifier.", "Geen Aplomb-rapport opgegeven (parameter „rapport”): niets te plannen.", "No Aplomb report given (\"rapport\" parameter): nothing to plan.")}},
+			Gaps:    []suite.Gap{{Reason: suite.GapSkipped, Impact: t3("Aucun rapport d'Aplomb fourni (paramètre « rapport ») : rien à planifier.", "Geen Aplomb-rapport opgegeven (parameter „rapport”): niets te plannen.", "No Aplomb report given (\"rapport\" parameter): nothing to plan.")}},
 			Summary: []suite.Text{t3("Aucun rapport d'Aplomb.", "Geen Aplomb-rapport.", "No Aplomb report.")}}, nil
 	}
 	_, fixes, err := loadFixes(c)
@@ -156,12 +157,13 @@ func saveState(c *cli.Context, applied []fix.Applied) error {
 	return os.WriteFile(p, b, 0o600)
 }
 
-func regKeys(fixes []fix.Fix) []filet.KeyRef {
+func regKeys(reg winutil.Registry, fixes []fix.Fix) []filet.KeyRef {
 	seen := map[string]bool{}
 	var out []filet.KeyRef
 	for _, f := range fixes {
 		for _, ch := range f.Changes {
-			if strings.HasPrefix(ch.Kind, "reg-") {
+			// Clés absentes : rien à sauvegarder (l'annulation retire la valeur créée).
+			if strings.HasPrefix(ch.Kind, "reg-") && reg.Exists(ch.Root, ch.Path) {
 				k := filet.KeyRef{Root: ch.Root, Path: ch.Path}
 				if !seen[k.String()] {
 					seen[k.String()] = true
@@ -199,7 +201,7 @@ func runApply(c *cli.Context) (*cli.Outcome, error) {
 			oc.Report = planDoc(fixes, nil, c.Lang)
 			return oc, nil
 		}
-		if keys := regKeys(todo); len(keys) > 0 {
+		if keys := regKeys(s.Registry(), todo); len(keys) > 0 {
 			if b, err := filet.ExportRegKeys(s.Registry(), keys...); err == nil {
 				if p, err := c.Out.Artefact("avant.reg"); err == nil {
 					os.WriteFile(p, b, 0o600)
