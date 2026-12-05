@@ -2,8 +2,6 @@
 
 **Application du durcissement Aplomb sous garde-fou — suite [Établi](https://github.com/maxb1906/etabli) (intervention).**
 
-Nom provisoire (autres propositions : Serre-joint). Cadrage : `docs/cadrages/etau.md` de l'espace des pistes.
-
 Aplomb (suite Géomètre) audite un poste et génère un script PowerShell commenté. Étau lit le **rapport JSON d'Aplomb**
 et applique lui-même les corrections sûres et réversibles, avec le garde-fou commun : simulation → récapitulatif →
 confirmation (`--apply`) → point de restauration → état antérieur relevé et export `.reg` → journal → **annulation**
